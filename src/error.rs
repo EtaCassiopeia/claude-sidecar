@@ -22,6 +22,9 @@ pub enum SidecarError {
     #[error("clipboard load failed: {0}")]
     Clipboard(String),
 
+    #[error("document conversion failed: {0}")]
+    Conversion(String),
+
     #[error("command not found on PATH: {0}")]
     CommandNotFound(String),
 
@@ -52,7 +55,9 @@ impl SidecarError {
         match self {
             SidecarError::NotAllowed(_) => StatusCode::FORBIDDEN,
             SidecarError::InvalidRequest(_) => StatusCode::BAD_REQUEST,
-            SidecarError::Browser(_) | SidecarError::Clipboard(_) => StatusCode::BAD_GATEWAY,
+            SidecarError::Browser(_) | SidecarError::Clipboard(_) | SidecarError::Conversion(_) => {
+                StatusCode::BAD_GATEWAY
+            }
             SidecarError::CommandNotFound(_) | SidecarError::JobNotFound(_) => {
                 StatusCode::NOT_FOUND
             }
