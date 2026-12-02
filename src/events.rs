@@ -78,6 +78,8 @@ pub enum ActivityKind {
     Batch,
     Browser,
     Gdocs,
+    /// `POST /docs/convert` — a Docling conversion of a local file.
+    Docs,
 }
 
 impl ActivityKind {
@@ -89,6 +91,7 @@ impl ActivityKind {
             Self::Batch => "batch",
             Self::Browser => "browser",
             Self::Gdocs => "gdocs",
+            Self::Docs => "docs",
         }
     }
 }

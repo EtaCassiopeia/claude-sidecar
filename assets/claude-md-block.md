@@ -25,7 +25,12 @@ manually** — route it through the local `claude-sidecar` instead.
    `http://localhost:8765/gdocs/read` — **never** `/browser/fetch` for these.
    Docs renders to a canvas, so scraping returns UI chrome and a fraction of the
    text; `/gdocs/read` uses Google's own export and returns the whole document.
-6. **Is the sidecar not running?** → start it with `claude-sidecar --detach`.
+6. **Is it a local PDF, scan, image, or office file whose structure matters**
+   (tables, formulas, multi-column layout, scanned pages, or more pages than
+   you want to read as images)? → POST `http://localhost:8765/docs/convert` —
+   runs the Granite Docling vision model locally and returns Markdown (or
+   JSON) with tables as tables and formulas as LaTeX.
+7. **Is the sidecar not running?** → start it with `claude-sidecar --detach`.
    `--detach` matters: without it the daemon keeps the launching terminal and
    competes with `sidecar-tui` for it, which suspends the TUI on its next read.
 
@@ -359,6 +364,47 @@ overwritten; `grep` it to verify output rather than trusting the summary.
 
 macOS only (the clipboard step uses osascript), and the sidecar must run outside
 a sandbox — a sandboxed process has no pasteboard access.
+
+## POST /docs/convert — local PDF/scan/image → Markdown with structure
+
+Converts a local file with [Docling](https://docling.ai) using IBM's Granite
+Docling V2 vision-language model, run on-device through MLX. The model reads
+each page as an image, so it recovers what text extraction loses: display
+formulas come back as LaTeX (`$$…$$`), tables as Markdown tables, multi-column
+pages in reading order, and scanned/photographed pages without a text layer.
+Nothing leaves the machine.
+
+```bash
+curl -s -X POST http://localhost:8765/docs/convert \
+  -H 'Content-Type: application/json' \
+  -d '{"path":"/abs/path/report.pdf","pages":"1-10","session_id":"<this session>"}' \
+  | python3 -c "import sys,json; print(json.load(sys.stdin)['content'])"
+# → {"path":"…","format":"md","engine":"granite-500m","pages":"1-10",
+#    "content":"## 3.1. Transaction Vectors\n\n…","bytes":4225,"elapsed_ms":18989}
+```
+
+| Field | Default | Values |
+|---|---|---|
+| `path` | required | absolute path; PDF, PNG/JPG/TIFF, DOCX, PPTX, XLSX, HTML |
+| `pages` | whole file | `"N"` or `"N-M"`, 1-based |
+| `format` | `md` | `md`, `json` (DoclingDocument with page/bbox per element), `html`, `text`, `doctags` |
+| `engine` | `granite-500m` | `granite-500m`, `granite-2b` (more accurate, slower), `standard` (no VLM; formulas not decoded) |
+| `images` | `placeholder` | `placeholder` (`<!-- image -->`), `embedded` (base64 — large) |
+| `timeout_secs` | 600 | cap 3600 |
+
+`engine` applies to PDFs and images; office and HTML files have a text layer
+and are converted directly.
+
+When to prefer it over the Read tool on a PDF: formulas, tables or scans
+matter, or the document is long (Read is 20 pages per call and costs vision
+tokens per page). For a short, clean, text-only PDF, Read is fine.
+
+Cost: ~3–5 s/page on Apple Silicon once warm; the first call of a session also
+loads the model (~10 s). The request is synchronous — use `pages` to work
+through a long document in chunks of ~20 pages, and give curl a matching
+`--max-time`. Failures are explicit: `400` for a bad path or page range, `502`
+with docling's stderr tail when conversion fails (including "docling is not
+installed — run: uv tool install 'docling[vlm]'").
 
 ## Health check
 

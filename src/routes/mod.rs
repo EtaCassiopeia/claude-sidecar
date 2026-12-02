@@ -1,5 +1,6 @@
 pub mod batch;
 pub mod browser;
+pub mod docs;
 pub mod events;
 pub mod exec;
 pub mod gdocs;
@@ -36,6 +37,7 @@ pub fn router(state: AppState) -> Router {
         .route("/gdocs/clipboard", post(gdocs::handle))
         .route("/gdocs/read", post(gdocs_read::read))
         .route("/gdocs/list", get(gdocs_read::list))
+        .route("/docs/convert", post(docs::convert))
         .with_state(state)
 }
 

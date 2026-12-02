@@ -19,6 +19,7 @@ claude-sidecar  ←── runs outside the sandbox, as you
        ├─ POST /browser/fetch   → AppleScript → Chrome   → pages your browser can see (macOS)
        ├─ POST /gdocs/read      → Drive export           → Google Docs/Sheets/Slides
        ├─ POST /gdocs/clipboard → Markdown → Docs HTML   → paste rich text into Docs
+       ├─ POST /docs/convert    → Docling + Granite VLM → local PDF/scan → Markdown
        ├─ GET  /events          → SSE                    → live server-wide activity
        └─ GET  /stats           → Parquet + DataFusion   → durable call metrics
 ```
@@ -388,6 +389,26 @@ curl -s -X POST http://localhost:8765/gdocs/read \
 With `doc_id` you must also pass `kind` for anything that isn't a Doc; `url` and
 `title` determine it themselves. An ambiguous title is an error listing the
 candidates rather than a coin flip.
+
+### `POST /docs/convert` — local PDF, scan, or image to structured Markdown
+
+Runs [Docling](https://docling.ai) with IBM's Granite Docling V2 500M
+vision-language model on-device (MLX), returning Markdown, JSON, HTML, text or
+DocTags. Formulas come back as LaTeX and tables as tables, where the standard
+text-extraction pipeline leaves `<!-- formula-not-decoded -->`.
+
+Requires `uv tool install 'docling[vlm]'`; models download on first use.
+
+```bash
+curl -s -X POST http://localhost:8765/docs/convert \
+  -H 'Content-Type: application/json' \
+  -d '{"path":"/abs/paper.pdf","pages":"1-10","engine":"granite-500m","format":"md"}'
+```
+
+Fields: `path` (absolute, required), `pages` (`N` or `N-M`), `format`
+(`md`|`json`|`html`|`text`|`doctags`), `engine` (`granite-500m`|`granite-2b`|`standard`),
+`images` (`placeholder`|`embedded`), `timeout_secs` (default 600, cap 3600),
+`session_id`.
 
 ### `GET /gdocs/list` — index the Drive mount
 
