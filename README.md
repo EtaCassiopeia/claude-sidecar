@@ -397,7 +397,9 @@ vision-language model on-device (MLX), returning Markdown, JSON, HTML, text or
 DocTags. Formulas come back as LaTeX and tables as tables, where the standard
 text-extraction pipeline leaves `<!-- formula-not-decoded -->`.
 
-Requires `uv tool install 'docling[vlm]'`; models download on first use.
+Requires `uv tool install 'docling[vlm]'`. Weights download to
+`~/.cache/huggingface` on an engine's first use: ~2.2 GB for 500M, ~10 GB for 2B.
+On an M4, 500M runs at ≈5 s/page and 2B at ≈15 s/page.
 
 ```bash
 curl -s -X POST http://localhost:8765/docs/convert \

@@ -399,8 +399,11 @@ When to prefer it over the Read tool on a PDF: formulas, tables or scans
 matter, or the document is long (Read is 20 pages per call and costs vision
 tokens per page). For a short, clean, text-only PDF, Read is fine.
 
-Cost: ~3–5 s/page on Apple Silicon once warm; the first call of a session also
-loads the model (~10 s). The request is synchronous — use `pages` to work
+Cost (measured on an M4, each call loads the model afresh): `granite-500m`
+≈ 5 s/page (3 pages: 16 s), `granite-2b` ≈ 15 s/page (3 pages: 44 s). The first
+call of an engine downloads its weights into `~/.cache/huggingface` — ~2.2 GB
+for 500M, ~10 GB for 2B (2B's first 3-page call took 158 s) — so reach for 2B
+only when 500M's output is visibly wrong. The request is synchronous — use `pages` to work
 through a long document in chunks of ~20 pages, and give curl a matching
 `--max-time`. Failures are explicit: `400` for a bad path or page range, `502`
 with docling's stderr tail when conversion fails (including "docling is not
