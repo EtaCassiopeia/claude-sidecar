@@ -1,5 +1,19 @@
 use std::io::IsTerminal;
 
+/// `eprintln!` that ignores write failures instead of panicking.
+///
+/// A detached daemon outlives whatever launched it. If its stderr was a pipe, that
+/// pipe breaks when the launcher exits, and `eprintln!` then panics inside every
+/// handler that logs: `/exec` drops the connection while `/health` still says ok.
+/// The error is discarded because stderr is where it would have been reported.
+#[macro_export]
+macro_rules! log_stderr {
+    ($($arg:tt)*) => {{
+        use std::io::Write as _;
+        let _ = writeln!(std::io::stderr(), $($arg)*);
+    }};
+}
+
 /// ANSI escape codes — only emitted when `NO_COLOR` is unset and stderr is a TTY.
 fn color_enabled() -> bool {
     std::env::var("NO_COLOR").is_err() && std::io::stderr().is_terminal()
@@ -64,25 +78,25 @@ pub fn print_banner(port: u16) {
     };
     let started = prefix();
     if color_enabled() {
-        eprintln!(
+        log_stderr!(
             "{CYAN}{BOLD}┌─────────────────────────────────────────┐{RESET}\n\
              {CYAN}{BOLD}│  claude-sidecar v3  │  :{WHITE}{port:<5}{RESET}{CYAN}{BOLD}         │{RESET}\n\
              {CYAN}{BOLD}└─────────────────────────────────────────┘{RESET}"
         );
-        eprintln!();
-        eprintln!("  {DIM}Started:{RESET}   {started}");
-        eprintln!(
+        log_stderr!();
+        log_stderr!("  {DIM}Started:{RESET}   {started}");
+        log_stderr!(
             "  {DIM}Endpoints:{RESET}  POST /exec  POST /batch  POST /jobs  GET /jobs/{{id}}/lines  GET /events  GET /health{RESET}"
         );
-        eprintln!("  {DIM}Policy:{RESET}    {policy}{RESET}");
+        log_stderr!("  {DIM}Policy:{RESET}    {policy}{RESET}");
     } else {
-        eprintln!(
+        log_stderr!(
             "claude-sidecar v3 | port:{port} | {started}\n\
              Endpoints: POST /exec  POST /batch  POST /jobs  GET /jobs/{{id}}/lines  GET /events  GET /health\n\
              Policy: {policy}"
         );
     }
-    eprintln!();
+    log_stderr!();
 }
 
 /// Report a fatal startup failure in terms the reader can act on.
@@ -97,13 +111,13 @@ pub fn print_startup_failure(port: u16, err: &anyhow::Error) {
         .any(|e| e.to_string().contains("Address already in use"));
 
     if already_in_use {
-        eprintln!(
+        log_stderr!(
             "{p} ✗ startup aborted: port {port} is already owned by another \
              claude-sidecar. This process is exiting; the existing server is \
              unaffected. Find the owner with: lsof -nP -iTCP:{port} -sTCP:LISTEN"
         );
     } else {
-        eprintln!("{p} ✗ startup aborted on port {port}: {err:#}");
+        log_stderr!("{p} ✗ startup aborted on port {port}: {err:#}");
     }
 }
 
@@ -123,11 +137,11 @@ pub fn log_request(method: &str, path: &str, cmd: &str, args: &[String], cwd: Op
         .unwrap_or_default();
 
     if color_enabled() {
-        eprintln!(
+        log_stderr!(
             "{DIM}{t}{RESET} {CYAN}→{RESET} {BOLD}{method} {path}{RESET}  {GREEN}{cmd}{RESET} {args_s}  {DIM}{cwd_s}{RESET}"
         );
     } else {
-        eprintln!("{t} → {method} {path}  {cmd} {args_s}  {cwd_s}");
+        log_stderr!("{t} → {method} {path}  {cmd} {args_s}  {cwd_s}");
     }
 }
 
@@ -145,9 +159,9 @@ pub fn log_completion(path: &str, exit_code: Option<i32>, elapsed_ms: u128) {
         } else {
             format!("{RED}{BOLD}←{RESET}")
         };
-        eprintln!("{DIM}{t}{RESET} {arrow} {path}  exit:{code}  {elapsed_s:.1}s");
+        log_stderr!("{DIM}{t}{RESET} {arrow} {path}  exit:{code}  {elapsed_s:.1}s");
     } else {
-        eprintln!("{t} ← {path}  exit:{code}  {elapsed_s:.1}s");
+        log_stderr!("{t} ← {path}  exit:{code}  {elapsed_s:.1}s");
     }
 }
 
@@ -212,9 +226,9 @@ pub fn log_line(line: &str) {
     let t = prefix();
     let colored = color_line(line);
     if color_enabled() {
-        eprintln!("{DIM}{t}{RESET} {DIM}│{RESET} {colored}");
+        log_stderr!("{DIM}{t}{RESET} {DIM}│{RESET} {colored}");
     } else {
-        eprintln!("{t} | {line}");
+        log_stderr!("{t} | {line}");
     }
 }
 

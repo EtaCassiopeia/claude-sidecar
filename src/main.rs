@@ -120,7 +120,7 @@ fn detach_from_terminal() {
     // the child also owns.
     unsafe {
         match libc::fork() {
-            -1 => eprintln!(
+            -1 => claude_sidecar::log_stderr!(
                 "{} ⚠ could not detach from the terminal; running attached",
                 claude_sidecar::logger::prefix()
             ),
@@ -167,7 +167,7 @@ async fn run(cli: Cli) -> anyhow::Result<()> {
         Some(path) => match sidecar_config::load_policy_from(path) {
             Ok(p) => p,
             Err(e) => {
-                eprintln!("{} ✗ {e}", claude_sidecar::logger::prefix());
+                claude_sidecar::log_stderr!("{} ✗ {e}", claude_sidecar::logger::prefix());
                 std::process::exit(1);
             }
         },
@@ -212,7 +212,7 @@ async fn run(cli: Cli) -> anyhow::Result<()> {
                 Some(recorder)
             }
             Err(e) => {
-                eprintln!(
+                claude_sidecar::log_stderr!(
                     "{} ⚠ metrics disabled: {e}",
                     claude_sidecar::logger::prefix()
                 );
